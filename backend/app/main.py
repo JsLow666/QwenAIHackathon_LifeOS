@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.config import get_settings
+from app.database import initialize_database
 
 
 # Use Uvicorn's configured logger so startup diagnostics appear in the same
@@ -18,6 +19,8 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     # Log only non-secret configuration so Step 3 can be verified safely.
     logger.info("LifeOS configuration loaded: %s", settings.public_summary())
+    initialize_database(settings)
+    logger.info("LifeOS SQLite database initialized at %s", settings.database_path)
     yield
 
 
