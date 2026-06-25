@@ -1,0 +1,36 @@
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app.config import get_settings
+
+
+# Use Uvicorn's configured logger so startup diagnostics appear in the same
+# terminal output as the server lifecycle messages.
+logger = logging.getLogger("uvicorn.error")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Run startup and shutdown hooks for the FastAPI application."""
+
+    settings = get_settings()
+    # Log only non-secret configuration so Step 3 can be verified safely.
+    logger.info("LifeOS configuration loaded: %s", settings.public_summary())
+    yield
+
+
+app = FastAPI(
+    title="LifeOS API",
+    description="MVP backend for the LifeOS memory agent.",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+
+@app.get("/health")
+def health_check() -> dict[str, str]:
+    """Return a simple liveness response for local verification."""
+
+    return {"status": "ok"}

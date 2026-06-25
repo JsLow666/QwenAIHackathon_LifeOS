@@ -1,0 +1,12 @@
+.env
+.venv/
+backend/.env
+backend/.venv/
+__pycache__/
+*.py[cod]
+lifeos.db
+*.db
+chroma_db/
+backend/chroma_db/
+.next/
+node_modules/
