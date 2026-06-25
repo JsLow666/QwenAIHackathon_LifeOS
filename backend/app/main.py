@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from app.config import get_settings
 from app.database import initialize_database
+from app.vector_store import initialize_vector_store
 
 
 # Use Uvicorn's configured logger so startup diagnostics appear in the same
@@ -21,6 +22,8 @@ async def lifespan(app: FastAPI):
     logger.info("LifeOS configuration loaded: %s", settings.public_summary())
     initialize_database(settings)
     logger.info("LifeOS SQLite database initialized at %s", settings.database_path)
+    initialize_vector_store(settings)
+    logger.info("LifeOS Chroma vector store initialized at %s", settings.chroma_path)
     yield
 
 
