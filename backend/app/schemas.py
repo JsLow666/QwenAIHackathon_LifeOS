@@ -1,0 +1,73 @@
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+MemoryLayer = Literal["episodic", "semantic", "procedural"]
+MemoryStatus = Literal["active", "archived"]
+MessageRole = Literal["user", "assistant", "system"]
+
+
+class HealthResponse(BaseModel):
+    """Response returned by the health check endpoint."""
+
+    status: str
+
+
+class ChatRequest(BaseModel):
+    """Request body for sending a message to the LifeOS agent."""
+
+    message: str = Field(..., min_length=1)
+    session_id: str = Field(default="default")
+
+
+class Memory(BaseModel):
+    """Structured memory record returned by the API."""
+
+    id: int | None = None
+    content: str
+    layer: MemoryLayer
+    type: str
+    importance: int = Field(..., ge=1, le=10)
+    confidence: float = Field(..., ge=0, le=1)
+    created_at: str | None = None
+    last_accessed: str | None = None
+    access_count: int = Field(default=0, ge=0)
+    status: MemoryStatus = "active"
+    chroma_id: str | None = None
+
+
+class Reflection(BaseModel):
+    """High-level insight generated from active memories."""
+
+    id: int | None = None
+    content: str
+    importance: int = Field(..., ge=1, le=10)
+    created_at: str | None = None
+    status: MemoryStatus = "active"
+
+
+class ChatResponse(BaseModel):
+    """Response body returned after the agent answers a chat message."""
+
+    response: str
+    retrieved_memories: list[Memory] = Field(default_factory=list)
+    new_memories: list[Memory] = Field(default_factory=list)
+
+
+class DashboardResponse(BaseModel):
+    """Aggregated memory data used by the MVP dashboard."""
+
+    active_memories: list[Memory] = Field(default_factory=list)
+    archived_memories: list[Memory] = Field(default_factory=list)
+    reflections: list[Reflection] = Field(default_factory=list)
+    latest_retrieved_memories: list[Memory] = Field(default_factory=list)
+    memory_count_by_layer: dict[MemoryLayer, int] = Field(default_factory=dict)
+
+
+class SchemaPreviewResponse(BaseModel):
+    """Temporary preview response that exposes MVP models in OpenAPI docs."""
+
+    chat_request: ChatRequest
+    chat_response: ChatResponse
+    dashboard_response: DashboardResponse

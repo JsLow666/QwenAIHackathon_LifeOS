@@ -5,6 +5,13 @@ from fastapi import FastAPI
 
 from app.config import get_settings
 from app.database import initialize_database
+from app.schemas import (
+    ChatRequest,
+    ChatResponse,
+    DashboardResponse,
+    HealthResponse,
+    SchemaPreviewResponse,
+)
 from app.vector_store import initialize_vector_store
 
 
@@ -35,8 +42,19 @@ app = FastAPI(
 )
 
 
-@app.get("/health")
-def health_check() -> dict[str, str]:
+@app.get("/health", response_model=HealthResponse)
+def health_check() -> HealthResponse:
     """Return a simple liveness response for local verification."""
 
-    return {"status": "ok"}
+    return HealthResponse(status="ok")
+
+
+@app.get("/schema-preview", response_model=SchemaPreviewResponse)
+def schema_preview() -> SchemaPreviewResponse:
+    """Expose MVP schemas in FastAPI docs before feature endpoints exist."""
+
+    return SchemaPreviewResponse(
+        chat_request=ChatRequest(message="Hello LifeOS"),
+        chat_response=ChatResponse(response="LifeOS schema preview response."),
+        dashboard_response=DashboardResponse(),
+    )
