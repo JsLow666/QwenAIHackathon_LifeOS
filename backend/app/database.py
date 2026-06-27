@@ -6,6 +6,7 @@ from app.config import Settings
 
 
 MessageRole = Literal["user", "assistant", "system"]
+MemoryLayer = Literal["episodic", "semantic", "procedural"]
 
 
 def get_database_path(settings: Settings) -> Path:
@@ -131,6 +132,107 @@ def list_messages(settings: Settings, session_id: str | None = None) -> list[sql
             """
             SELECT id, session_id, role, content, created_at
             FROM messages
+            ORDER BY id ASC
+            """
+        ).fetchall()
+
+
+def save_memory(
+    settings: Settings,
+    *,
+    content: str,
+    layer: MemoryLayer,
+    memory_type: str,
+    importance: int,
+    confidence: float,
+    chroma_id: str | None = None,
+) -> sqlite3.Row:
+    """Store an accepted long-term memory and return the created row."""
+
+    with get_connection(settings) as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO memories (
+                content,
+                layer,
+                type,
+                importance,
+                confidence,
+                chroma_id
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (content, layer, memory_type, importance, confidence, chroma_id),
+        )
+        connection.commit()
+
+        row = connection.execute(
+            """
+            SELECT
+                id,
+                content,
+                layer,
+                type,
+                importance,
+                confidence,
+                created_at,
+                last_accessed,
+                access_count,
+                status,
+                chroma_id
+            FROM memories
+            WHERE id = ?
+            """,
+            (cursor.lastrowid,),
+        ).fetchone()
+
+    if row is None:
+        raise RuntimeError("Memory was not saved.")
+
+    return row
+
+
+def list_memories(settings: Settings, status: str | None = None) -> list[sqlite3.Row]:
+    """Return stored memories, optionally filtered by active or archived status."""
+
+    with get_connection(settings) as connection:
+        if status:
+            return connection.execute(
+                """
+                SELECT
+                    id,
+                    content,
+                    layer,
+                    type,
+                    importance,
+                    confidence,
+                    created_at,
+                    last_accessed,
+                    access_count,
+                    status,
+                    chroma_id
+                FROM memories
+                WHERE status = ?
+                ORDER BY id ASC
+                """,
+                (status,),
+            ).fetchall()
+
+        return connection.execute(
+            """
+            SELECT
+                id,
+                content,
+                layer,
+                type,
+                importance,
+                confidence,
+                created_at,
+                last_accessed,
+                access_count,
+                status,
+                chroma_id
+            FROM memories
             ORDER BY id ASC
             """
         ).fetchall()

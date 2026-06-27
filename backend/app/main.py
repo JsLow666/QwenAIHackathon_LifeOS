@@ -4,12 +4,16 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.config import get_settings
-from app.database import initialize_database, list_messages, save_message
+from app.database import initialize_database, list_memories, list_messages, save_message
+from app.memory_service import extract_and_store_memories, memory_from_row
 from app.schemas import (
     ChatRequest,
     ChatResponse,
     DashboardResponse,
     HealthResponse,
+    Memory,
+    MemoryExtractionRequest,
+    MemoryExtractionResponse,
     Message,
     MessageCreate,
     MessagePairCreate,
@@ -120,3 +124,20 @@ def get_debug_messages(session_id: str | None = None) -> list[Message]:
     settings = get_settings()
     rows = list_messages(settings, session_id=session_id)
     return [_message_from_row(row) for row in rows]
+
+
+@app.post("/debug/extract-memories", response_model=MemoryExtractionResponse)
+def create_debug_memories(payload: MemoryExtractionRequest) -> MemoryExtractionResponse:
+    """Extract and store long-term memories for Step 9 verification."""
+
+    stored_memories = extract_and_store_memories(payload.message)
+    return MemoryExtractionResponse(stored_memories=stored_memories)
+
+
+@app.get("/debug/memories", response_model=list[Memory])
+def get_debug_memories(status: str | None = None) -> list[Memory]:
+    """List stored memories for Step 9 verification."""
+
+    settings = get_settings()
+    rows = list_memories(settings, status=status)
+    return [memory_from_row(row) for row in rows]

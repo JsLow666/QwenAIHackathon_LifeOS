@@ -70,6 +70,18 @@ class Memory(BaseModel):
     chroma_id: str | None = None
 
 
+class MemoryExtractionRequest(BaseModel):
+    """Request body for extracting memories from a user message."""
+
+    message: str = Field(..., min_length=1)
+
+
+class MemoryExtractionResponse(BaseModel):
+    """Memories accepted and stored after extraction."""
+
+    stored_memories: list[Memory] = Field(default_factory=list)
+
+
 class Reflection(BaseModel):
     """High-level insight generated from active memories."""
 
