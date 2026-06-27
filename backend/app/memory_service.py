@@ -1,9 +1,11 @@
 from typing import Any
+from uuid import uuid4
 
 from app.config import Settings, get_settings
 from app.database import save_memory
 from app.qwen_client import QwenClient, get_qwen_client
 from app.schemas import Memory
+from app.vector_store import add_memory_embedding
 
 
 VALID_MEMORY_LAYERS = {"episodic", "semantic", "procedural"}
@@ -46,6 +48,22 @@ def extract_and_store_memories(
         if normalized is None:
             continue
 
+        chroma_id = f"memory-{uuid4()}"
+        embedding = active_qwen_client.generate_embedding(normalized["content"])
+        add_memory_embedding(
+            active_settings,
+            chroma_id=chroma_id,
+            content=normalized["content"],
+            embedding=embedding,
+            metadata={
+                "layer": normalized["layer"],
+                "type": normalized["type"],
+                "importance": normalized["importance"],
+                "confidence": normalized["confidence"],
+                "status": "active",
+            },
+        )
+
         row = save_memory(
             active_settings,
             content=normalized["content"],
@@ -53,6 +71,7 @@ def extract_and_store_memories(
             memory_type=normalized["type"],
             importance=normalized["importance"],
             confidence=normalized["confidence"],
+            chroma_id=chroma_id,
         )
         stored_memories.append(memory_from_row(row))
 

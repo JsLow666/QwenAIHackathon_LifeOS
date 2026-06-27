@@ -35,3 +35,22 @@ def initialize_vector_store(settings: Settings) -> None:
     """Create the Chroma storage directory and memory collection."""
 
     get_memory_collection(settings)
+
+
+def add_memory_embedding(
+    settings: Settings,
+    *,
+    chroma_id: str,
+    content: str,
+    embedding: list[float],
+    metadata: dict[str, str | int | float],
+) -> None:
+    """Store one memory embedding in the LifeOS Chroma collection."""
+
+    collection = get_memory_collection(settings)
+    collection.add(
+        ids=[chroma_id],
+        documents=[content],
+        embeddings=[embedding],
+        metadatas=[metadata],
+    )
