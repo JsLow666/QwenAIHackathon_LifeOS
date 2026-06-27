@@ -4,12 +4,16 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.config import get_settings
-from app.database import initialize_database
+from app.database import initialize_database, list_messages, save_message
 from app.schemas import (
     ChatRequest,
     ChatResponse,
     DashboardResponse,
     HealthResponse,
+    Message,
+    MessageCreate,
+    MessagePairCreate,
+    MessagePairResponse,
     SchemaPreviewResponse,
 )
 from app.vector_store import initialize_vector_store
@@ -58,3 +62,61 @@ def schema_preview() -> SchemaPreviewResponse:
         chat_response=ChatResponse(response="LifeOS schema preview response."),
         dashboard_response=DashboardResponse(),
     )
+
+
+def _message_from_row(row) -> Message:
+    """Convert a SQLite message row into the API response schema."""
+
+    return Message(
+        id=row["id"],
+        session_id=row["session_id"],
+        role=row["role"],
+        content=row["content"],
+        created_at=row["created_at"],
+    )
+
+
+@app.post("/debug/messages", response_model=Message)
+def create_debug_message(payload: MessageCreate) -> Message:
+    """Store one message while the full chat endpoint is not built yet."""
+
+    settings = get_settings()
+    row = save_message(
+        settings,
+        session_id=payload.session_id,
+        role=payload.role,
+        content=payload.content,
+    )
+    return _message_from_row(row)
+
+
+@app.post("/debug/message-pairs", response_model=MessagePairResponse)
+def create_debug_message_pair(payload: MessagePairCreate) -> MessagePairResponse:
+    """Store a user message and assistant reply for Step 8 verification."""
+
+    settings = get_settings()
+    user_row = save_message(
+        settings,
+        session_id=payload.session_id,
+        role="user",
+        content=payload.user_message,
+    )
+    assistant_row = save_message(
+        settings,
+        session_id=payload.session_id,
+        role="assistant",
+        content=payload.assistant_response,
+    )
+    return MessagePairResponse(
+        user_message=_message_from_row(user_row),
+        assistant_message=_message_from_row(assistant_row),
+    )
+
+
+@app.get("/debug/messages", response_model=list[Message])
+def get_debug_messages(session_id: str | None = None) -> list[Message]:
+    """List stored messages for Step 8 verification."""
+
+    settings = get_settings()
+    rows = list_messages(settings, session_id=session_id)
+    return [_message_from_row(row) for row in rows]

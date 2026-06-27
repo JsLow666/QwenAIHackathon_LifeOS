@@ -21,6 +21,39 @@ class ChatRequest(BaseModel):
     session_id: str = Field(default="default")
 
 
+class MessageCreate(BaseModel):
+    """Request body for storing a message during backend verification."""
+
+    session_id: str = Field(default="default")
+    role: MessageRole
+    content: str = Field(..., min_length=1)
+
+
+class Message(BaseModel):
+    """Stored chat message returned by the API."""
+
+    id: int
+    session_id: str
+    role: MessageRole
+    content: str
+    created_at: str
+
+
+class MessagePairCreate(BaseModel):
+    """Request body for storing a user message and assistant reply together."""
+
+    session_id: str = Field(default="default")
+    user_message: str = Field(..., min_length=1)
+    assistant_response: str = Field(default="Message stored for Step 8 verification.")
+
+
+class MessagePairResponse(BaseModel):
+    """Response returned after storing a user and assistant message pair."""
+
+    user_message: Message
+    assistant_message: Message
+
+
 class Memory(BaseModel):
     """Structured memory record returned by the API."""
 

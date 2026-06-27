@@ -1,7 +1,11 @@
 import sqlite3
 from pathlib import Path
+from typing import Literal
 
 from app.config import Settings
+
+
+MessageRole = Literal["user", "assistant", "system"]
 
 
 def get_database_path(settings: Settings) -> Path:
@@ -72,3 +76,61 @@ def initialize_database(settings: Settings) -> None:
         )
 
         connection.commit()
+
+
+def save_message(
+    settings: Settings,
+    *,
+    session_id: str,
+    role: MessageRole,
+    content: str,
+) -> sqlite3.Row:
+    """Store a chat message and return the created database row."""
+
+    with get_connection(settings) as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO messages (session_id, role, content)
+            VALUES (?, ?, ?)
+            """,
+            (session_id, role, content),
+        )
+        connection.commit()
+
+        row = connection.execute(
+            """
+            SELECT id, session_id, role, content, created_at
+            FROM messages
+            WHERE id = ?
+            """,
+            (cursor.lastrowid,),
+        ).fetchone()
+
+    if row is None:
+        raise RuntimeError("Message was not saved.")
+
+    return row
+
+
+def list_messages(settings: Settings, session_id: str | None = None) -> list[sqlite3.Row]:
+    """Return stored messages, optionally filtered by session ID."""
+
+    with get_connection(settings) as connection:
+        if session_id:
+            return connection.execute(
+                """
+                SELECT id, session_id, role, content, created_at
+                FROM messages
+                WHERE session_id = ?
+                ORDER BY id ASC
+                """,
+                (session_id,),
+            ).fetchall()
+
+        return connection.execute(
+            """
+            SELECT id, session_id, role, content, created_at
+            FROM messages
+            ORDER BY id ASC
+            """
+        ).fetchall()
