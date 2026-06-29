@@ -121,6 +121,12 @@ class ChatResponse(BaseModel):
     new_memories: list[Memory] = Field(default_factory=list)
 
 
+class MemoriesResponse(BaseModel):
+    """Stored memories returned by the memories endpoint."""
+
+    memories: list[Memory] = Field(default_factory=list)
+
+
 class DashboardResponse(BaseModel):
     """Aggregated memory data used by the MVP dashboard."""
 

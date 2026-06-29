@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.agent_service import handle_chat
 from app.config import get_settings
 from app.database import initialize_database, list_memories, list_messages, save_message
 from app.memory_service import extract_and_store_memories, memory_from_row, retrieve_memories
@@ -16,6 +17,7 @@ from app.schemas import (
     MemoryExtractionResponse,
     MemoryRetrievalRequest,
     MemoryRetrievalResponse,
+    MemoriesResponse,
     Message,
     MessageCreate,
     MessagePairCreate,
@@ -68,6 +70,22 @@ def schema_preview() -> SchemaPreviewResponse:
         chat_response=ChatResponse(response="LifeOS schema preview response."),
         dashboard_response=DashboardResponse(),
     )
+
+
+@app.post("/chat", response_model=ChatResponse)
+def chat(payload: ChatRequest) -> ChatResponse:
+    """Answer a user message using retrieved LifeOS memories."""
+
+    return handle_chat(payload)
+
+
+@app.get("/memories", response_model=MemoriesResponse)
+def get_memories(status: str | None = None) -> MemoriesResponse:
+    """Return stored memories, optionally filtered by status."""
+
+    settings = get_settings()
+    rows = list_memories(settings, status=status)
+    return MemoriesResponse(memories=[memory_from_row(row) for row in rows])
 
 
 def _message_from_row(row) -> Message:

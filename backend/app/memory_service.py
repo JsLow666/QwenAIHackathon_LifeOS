@@ -129,6 +129,23 @@ def retrieve_memories(
     return selected_memories
 
 
+def build_context(retrieved_memories: list[RetrievedMemory]) -> str:
+    """Build the compact memory context injected into the Qwen prompt."""
+
+    if not retrieved_memories:
+        return ""
+
+    lines = ["Relevant memories:"]
+    for item in retrieved_memories:
+        memory = item.memory
+        lines.append(
+            "- "
+            f"[{memory.layer}/{memory.type}, importance {memory.importance}, "
+            f"score {item.final_score}] {memory.content}"
+        )
+    return "\n".join(lines)
+
+
 def _normalize_memory_candidate(candidate: dict[str, Any]) -> dict[str, Any] | None:
     """Validate and normalize one extracted memory candidate."""
 
