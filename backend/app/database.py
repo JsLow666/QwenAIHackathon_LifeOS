@@ -236,3 +236,59 @@ def list_memories(settings: Settings, status: str | None = None) -> list[sqlite3
             ORDER BY id ASC
             """
         ).fetchall()
+
+
+def get_memories_by_chroma_ids(
+    settings: Settings,
+    chroma_ids: list[str],
+) -> dict[str, sqlite3.Row]:
+    """Return active memory rows keyed by their Chroma IDs."""
+
+    if not chroma_ids:
+        return {}
+
+    placeholders = ",".join("?" for _ in chroma_ids)
+    with get_connection(settings) as connection:
+        rows = connection.execute(
+            f"""
+            SELECT
+                id,
+                content,
+                layer,
+                type,
+                importance,
+                confidence,
+                created_at,
+                last_accessed,
+                access_count,
+                status,
+                chroma_id
+            FROM memories
+            WHERE status = 'active'
+            AND chroma_id IN ({placeholders})
+            """,
+            chroma_ids,
+        ).fetchall()
+
+    return {row["chroma_id"]: row for row in rows}
+
+
+def mark_memories_accessed(settings: Settings, memory_ids: list[int]) -> None:
+    """Increment access count and update last accessed time for used memories."""
+
+    if not memory_ids:
+        return
+
+    placeholders = ",".join("?" for _ in memory_ids)
+    with get_connection(settings) as connection:
+        connection.execute(
+            f"""
+            UPDATE memories
+            SET
+                access_count = access_count + 1,
+                last_accessed = CURRENT_TIMESTAMP
+            WHERE id IN ({placeholders})
+            """,
+            memory_ids,
+        )
+        connection.commit()

@@ -54,3 +54,39 @@ def add_memory_embedding(
         embeddings=[embedding],
         metadatas=[metadata],
     )
+
+
+def query_similar_memories(
+    settings: Settings,
+    *,
+    query_embedding: list[float],
+    limit: int,
+) -> list[dict[str, float | str]]:
+    """Return active memory IDs from Chroma ordered by vector distance."""
+
+    collection = get_memory_collection(settings)
+    result = collection.query(
+        query_embeddings=[query_embedding],
+        n_results=limit,
+        where={"status": "active"},
+        include=["distances"],
+    )
+
+    ids = result.get("ids", [[]])[0]
+    distances = result.get("distances", [[]])[0]
+    matches: list[dict[str, float | str]] = []
+    for chroma_id, distance in zip(ids, distances, strict=False):
+        matches.append(
+            {
+                "chroma_id": chroma_id,
+                "distance": float(distance),
+                "similarity": _distance_to_similarity(float(distance)),
+            }
+        )
+    return matches
+
+
+def _distance_to_similarity(distance: float) -> float:
+    """Convert a Chroma distance value into a 0 to 1 similarity score."""
+
+    return 1 / (1 + max(distance, 0.0))

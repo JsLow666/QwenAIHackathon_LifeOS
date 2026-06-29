@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from app.config import get_settings
 from app.database import initialize_database, list_memories, list_messages, save_message
-from app.memory_service import extract_and_store_memories, memory_from_row
+from app.memory_service import extract_and_store_memories, memory_from_row, retrieve_memories
 from app.schemas import (
     ChatRequest,
     ChatResponse,
@@ -14,6 +14,8 @@ from app.schemas import (
     Memory,
     MemoryExtractionRequest,
     MemoryExtractionResponse,
+    MemoryRetrievalRequest,
+    MemoryRetrievalResponse,
     Message,
     MessageCreate,
     MessagePairCreate,
@@ -141,3 +143,11 @@ def get_debug_memories(status: str | None = None) -> list[Memory]:
     settings = get_settings()
     rows = list_memories(settings, status=status)
     return [memory_from_row(row) for row in rows]
+
+
+@app.post("/debug/retrieve-memories", response_model=MemoryRetrievalResponse)
+def retrieve_debug_memories(payload: MemoryRetrievalRequest) -> MemoryRetrievalResponse:
+    """Retrieve ranked memories and update access tracking for Steps 12 to 14."""
+
+    retrieved_memories = retrieve_memories(payload.query, limit=payload.limit)
+    return MemoryRetrievalResponse(retrieved_memories=retrieved_memories)

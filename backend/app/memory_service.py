@@ -2,14 +2,15 @@ from typing import Any
 from uuid import uuid4
 
 from app.config import Settings, get_settings
-from app.database import save_memory
+from app.database import get_memories_by_chroma_ids, mark_memories_accessed, save_memory
 from app.qwen_client import QwenClient, get_qwen_client
-from app.schemas import Memory
-from app.vector_store import add_memory_embedding
+from app.schemas import Memory, RetrievedMemory
+from app.vector_store import add_memory_embedding, query_similar_memories
 
 
 VALID_MEMORY_LAYERS = {"episodic", "semantic", "procedural"}
 MINIMUM_IMPORTANCE_TO_STORE = 5
+CHROMA_CANDIDATE_MULTIPLIER = 3
 
 
 def memory_from_row(row) -> Memory:
@@ -78,6 +79,56 @@ def extract_and_store_memories(
     return stored_memories
 
 
+def retrieve_memories(
+    query: str,
+    *,
+    limit: int | None = None,
+    settings: Settings | None = None,
+    qwen_client: QwenClient | None = None,
+) -> list[RetrievedMemory]:
+    """Retrieve, rerank, and mark active memories used for a query."""
+
+    active_settings = settings or get_settings()
+    active_qwen_client = qwen_client or get_qwen_client()
+    memory_limit = limit or active_settings.memory_budget
+
+    query_embedding = active_qwen_client.generate_embedding(query)
+    candidate_limit = max(memory_limit * CHROMA_CANDIDATE_MULTIPLIER, memory_limit)
+    vector_matches = query_similar_memories(
+        active_settings,
+        query_embedding=query_embedding,
+        limit=candidate_limit,
+    )
+
+    chroma_ids = [str(match["chroma_id"]) for match in vector_matches]
+    rows_by_chroma_id = get_memories_by_chroma_ids(active_settings, chroma_ids)
+
+    ranked_memories: list[RetrievedMemory] = []
+    for match in vector_matches:
+        chroma_id = str(match["chroma_id"])
+        row = rows_by_chroma_id.get(chroma_id)
+        if row is None:
+            continue
+
+        vector_similarity = float(match["similarity"])
+        final_score = _rank_memory(row, vector_similarity)
+        ranked_memories.append(
+            RetrievedMemory(
+                memory=memory_from_row(row),
+                vector_similarity=round(vector_similarity, 4),
+                final_score=round(final_score, 4),
+            )
+        )
+
+    ranked_memories.sort(key=lambda item: item.final_score, reverse=True)
+    selected_memories = ranked_memories[:memory_limit]
+    mark_memories_accessed(
+        active_settings,
+        [item.memory.id for item in selected_memories if item.memory.id is not None],
+    )
+    return selected_memories
+
+
 def _normalize_memory_candidate(candidate: dict[str, Any]) -> dict[str, Any] | None:
     """Validate and normalize one extracted memory candidate."""
 
@@ -107,3 +158,17 @@ def _normalize_memory_candidate(candidate: dict[str, Any]) -> dict[str, Any] | N
         "importance": importance,
         "confidence": confidence,
     }
+
+
+def _rank_memory(row, vector_similarity: float) -> float:
+    """Calculate the MVP retrieval score for one candidate memory."""
+
+    importance_score = int(row["importance"]) / 10
+    recency_bonus = 1.0 if row["last_accessed"] else 0.5
+    access_bonus = min(int(row["access_count"]) / 10, 1.0)
+    return (
+        0.60 * vector_similarity
+        + 0.25 * importance_score
+        + 0.10 * recency_bonus
+        + 0.05 * access_bonus
+    )

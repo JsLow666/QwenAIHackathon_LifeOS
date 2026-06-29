@@ -82,6 +82,27 @@ class MemoryExtractionResponse(BaseModel):
     stored_memories: list[Memory] = Field(default_factory=list)
 
 
+class MemoryRetrievalRequest(BaseModel):
+    """Request body for retrieving memories related to a query."""
+
+    query: str = Field(..., min_length=1)
+    limit: int | None = Field(default=None, ge=1, le=20)
+
+
+class RetrievedMemory(BaseModel):
+    """A retrieved memory with ranking details for debugging."""
+
+    memory: Memory
+    vector_similarity: float
+    final_score: float
+
+
+class MemoryRetrievalResponse(BaseModel):
+    """Ranked memories retrieved for a query."""
+
+    retrieved_memories: list[RetrievedMemory] = Field(default_factory=list)
+
+
 class Reflection(BaseModel):
     """High-level insight generated from active memories."""
 
