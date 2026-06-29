@@ -103,6 +103,18 @@ class MemoryRetrievalResponse(BaseModel):
     retrieved_memories: list[RetrievedMemory] = Field(default_factory=list)
 
 
+class ReflectionGenerationResponse(BaseModel):
+    """Reflections generated and stored from active memories."""
+
+    reflections: list["Reflection"] = Field(default_factory=list)
+
+
+class MemoryDecayResponse(BaseModel):
+    """Memories archived by a manual decay run."""
+
+    archived_memories: list[Memory] = Field(default_factory=list)
+
+
 class Reflection(BaseModel):
     """High-level insight generated from active memories."""
 

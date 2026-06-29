@@ -86,6 +86,29 @@ def query_similar_memories(
     return matches
 
 
+def update_memory_status(
+    settings: Settings,
+    *,
+    chroma_ids: list[str],
+    status: str,
+) -> None:
+    """Update Chroma metadata status for memories that changed lifecycle state."""
+
+    if not chroma_ids:
+        return
+
+    collection = get_memory_collection(settings)
+    for chroma_id in chroma_ids:
+        existing = collection.get(ids=[chroma_id], include=["metadatas"])
+        metadata = existing.get("metadatas", [])
+        if not metadata:
+            continue
+
+        updated_metadata = dict(metadata[0] or {})
+        updated_metadata["status"] = status
+        collection.update(ids=[chroma_id], metadatas=[updated_metadata])
+
+
 def _distance_to_similarity(distance: float) -> float:
     """Convert a Chroma distance value into a 0 to 1 similarity score."""
 

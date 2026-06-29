@@ -292,3 +292,120 @@ def mark_memories_accessed(settings: Settings, memory_ids: list[int]) -> None:
             memory_ids,
         )
         connection.commit()
+
+
+def save_reflection(
+    settings: Settings,
+    *,
+    content: str,
+    importance: int = 8,
+) -> sqlite3.Row:
+    """Store a generated reflection and return the created row."""
+
+    with get_connection(settings) as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO reflections (content, importance)
+            VALUES (?, ?)
+            """,
+            (content, importance),
+        )
+        connection.commit()
+
+        row = connection.execute(
+            """
+            SELECT id, content, importance, created_at, status
+            FROM reflections
+            WHERE id = ?
+            """,
+            (cursor.lastrowid,),
+        ).fetchone()
+
+    if row is None:
+        raise RuntimeError("Reflection was not saved.")
+
+    return row
+
+
+def list_reflections(settings: Settings, status: str | None = None) -> list[sqlite3.Row]:
+    """Return stored reflections, optionally filtered by status."""
+
+    with get_connection(settings) as connection:
+        if status:
+            return connection.execute(
+                """
+                SELECT id, content, importance, created_at, status
+                FROM reflections
+                WHERE status = ?
+                ORDER BY id ASC
+                """,
+                (status,),
+            ).fetchall()
+
+        return connection.execute(
+            """
+            SELECT id, content, importance, created_at, status
+            FROM reflections
+            ORDER BY id ASC
+            """
+        ).fetchall()
+
+
+def archive_decayed_memories(settings: Settings) -> list[sqlite3.Row]:
+    """Archive active memories that meet the MVP forgetting rules."""
+
+    with get_connection(settings) as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                id,
+                content,
+                layer,
+                type,
+                importance,
+                confidence,
+                created_at,
+                last_accessed,
+                access_count,
+                status,
+                chroma_id
+            FROM memories
+            WHERE status = 'active'
+            AND (
+                (importance <= 4 AND access_count = 0)
+                OR confidence < 0.5
+            )
+            ORDER BY id ASC
+            """
+        ).fetchall()
+
+        memory_ids = [row["id"] for row in rows]
+        if memory_ids:
+            placeholders = ",".join("?" for _ in memory_ids)
+            connection.execute(
+                f"""
+                UPDATE memories
+                SET status = 'archived'
+                WHERE id IN ({placeholders})
+                """,
+                memory_ids,
+            )
+            connection.commit()
+
+    return rows
+
+
+def count_memories_by_layer(settings: Settings) -> dict[str, int]:
+    """Return active memory counts grouped by cognitive memory layer."""
+
+    with get_connection(settings) as connection:
+        rows = connection.execute(
+            """
+            SELECT layer, COUNT(*) AS count
+            FROM memories
+            WHERE status = 'active'
+            GROUP BY layer
+            """
+        ).fetchall()
+
+    return {row["layer"]: row["count"] for row in rows}

@@ -6,7 +6,10 @@ from fastapi import FastAPI
 from app.agent_service import handle_chat
 from app.config import get_settings
 from app.database import initialize_database, list_memories, list_messages, save_message
+from app.dashboard_service import get_dashboard_data
+from app.decay_service import apply_memory_decay
 from app.memory_service import extract_and_store_memories, memory_from_row, retrieve_memories
+from app.reflection_service import generate_and_store_reflections
 from app.schemas import (
     ChatRequest,
     ChatResponse,
@@ -17,14 +20,17 @@ from app.schemas import (
     MemoryExtractionResponse,
     MemoryRetrievalRequest,
     MemoryRetrievalResponse,
+    MemoryDecayResponse,
     MemoriesResponse,
     Message,
     MessageCreate,
     MessagePairCreate,
     MessagePairResponse,
+    ReflectionGenerationResponse,
     SchemaPreviewResponse,
 )
 from app.vector_store import initialize_vector_store
+from fastapi.middleware.cors import CORSMiddleware
 
 
 # Use Uvicorn's configured logger so startup diagnostics appear in the same
@@ -53,6 +59,15 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/health", response_model=HealthResponse)
 def health_check() -> HealthResponse:
@@ -86,6 +101,27 @@ def get_memories(status: str | None = None) -> MemoriesResponse:
     settings = get_settings()
     rows = list_memories(settings, status=status)
     return MemoriesResponse(memories=[memory_from_row(row) for row in rows])
+
+
+@app.get("/dashboard", response_model=DashboardResponse)
+def dashboard() -> DashboardResponse:
+    """Return active, archived, reflected, and recently retrieved memory data."""
+
+    return get_dashboard_data()
+
+
+@app.post("/reflections/generate", response_model=ReflectionGenerationResponse)
+def generate_reflections() -> ReflectionGenerationResponse:
+    """Generate high-level reflection memories from active memories."""
+
+    return ReflectionGenerationResponse(reflections=generate_and_store_reflections())
+
+
+@app.post("/memories/decay", response_model=MemoryDecayResponse)
+def decay_memories() -> MemoryDecayResponse:
+    """Archive low-value or low-confidence memories."""
+
+    return MemoryDecayResponse(archived_memories=apply_memory_decay())
 
 
 def _message_from_row(row) -> Message:
