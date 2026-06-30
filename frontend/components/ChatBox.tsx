@@ -49,6 +49,12 @@ export function ChatBox({ exchanges, isSending, onSendMessage }: ChatBoxProps) {
               <RetrievedMemoryPanel memories={exchange.retrievedMemories} />
             </article>
           ))}
+
+          {isSending ? (
+            <div className="max-w-[92%] rounded-md border border-line bg-slate-50 px-4 py-3 text-sm text-muted">
+              Thinking with memory...
+            </div>
+          ) : null}
         </div>
 
         <form className="border-t border-line p-3" onSubmit={handleSubmit}>

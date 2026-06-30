@@ -294,6 +294,56 @@ def mark_memories_accessed(settings: Settings, memory_ids: list[int]) -> None:
         connection.commit()
 
 
+def strengthen_memory(
+    settings: Settings,
+    *,
+    memory_id: int,
+    importance: int,
+    confidence: float,
+) -> sqlite3.Row:
+    """Strengthen an existing memory instead of storing a near-duplicate."""
+
+    with get_connection(settings) as connection:
+        connection.execute(
+            """
+            UPDATE memories
+            SET
+                importance = MAX(importance, ?),
+                confidence = MAX(confidence, ?),
+                access_count = access_count + 1,
+                last_accessed = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (importance, confidence, memory_id),
+        )
+        connection.commit()
+
+        row = connection.execute(
+            """
+            SELECT
+                id,
+                content,
+                layer,
+                type,
+                importance,
+                confidence,
+                created_at,
+                last_accessed,
+                access_count,
+                status,
+                chroma_id
+            FROM memories
+            WHERE id = ?
+            """,
+            (memory_id,),
+        ).fetchone()
+
+    if row is None:
+        raise RuntimeError("Memory was not strengthened.")
+
+    return row
+
+
 def save_reflection(
     settings: Settings,
     *,

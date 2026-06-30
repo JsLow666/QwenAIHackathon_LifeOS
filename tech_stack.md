@@ -106,6 +106,29 @@ Use Chroma for semantic retrieval, then rerank with simple metadata scores:
 
 This gives the MVP real memory search while keeping the logic easy to explain.
 
+### Memory Deduplication
+
+Before storing a new extracted memory, LifeOS checks whether a highly similar active memory already exists.
+
+MVP rule:
+
+```text
+If nearest active memory similarity >= 0.88:
+  do not create a duplicate memory
+  strengthen the existing memory
+else:
+  store a new memory and embedding
+```
+
+Strengthening means:
+
+- keep the highest importance score
+- keep the highest confidence score
+- increase access count
+- update last accessed time
+
+This prevents repeated memories from wasting retrieval slots and context budget.
+
 ## Recommended Repository Structure
 
 ```text
@@ -194,6 +217,7 @@ rank_memories()
 build_context()
 generate_reflection()
 apply_decay()
+deduplicate_memory()
 ```
 
 ### database.py
@@ -308,6 +332,8 @@ score =
 ```
 
 This lets LifeOS retrieve memories even when the user does not repeat the exact same words.
+
+Before a memory reaches retrieval, the write path already reduces near-duplicates. This keeps Chroma cleaner and makes the top 5 memory budget more useful.
 
 ## Context Building
 

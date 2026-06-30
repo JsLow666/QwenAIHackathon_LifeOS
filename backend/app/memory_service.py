@@ -2,7 +2,12 @@ from typing import Any
 from uuid import uuid4
 
 from app.config import Settings, get_settings
-from app.database import get_memories_by_chroma_ids, mark_memories_accessed, save_memory
+from app.database import (
+    get_memories_by_chroma_ids,
+    mark_memories_accessed,
+    save_memory,
+    strengthen_memory,
+)
 from app.qwen_client import QwenClient, get_qwen_client
 from app.schemas import Memory, RetrievedMemory
 from app.vector_store import add_memory_embedding, query_similar_memories
@@ -11,6 +16,7 @@ from app.vector_store import add_memory_embedding, query_similar_memories
 VALID_MEMORY_LAYERS = {"episodic", "semantic", "procedural"}
 MINIMUM_IMPORTANCE_TO_STORE = 5
 CHROMA_CANDIDATE_MULTIPLIER = 3
+DEDUPLICATION_SIMILARITY_THRESHOLD = 0.88
 
 
 def memory_from_row(row) -> Memory:
@@ -49,8 +55,19 @@ def extract_and_store_memories(
         if normalized is None:
             continue
 
-        chroma_id = f"memory-{uuid4()}"
         embedding = active_qwen_client.generate_embedding(normalized["content"])
+        duplicate_row = _find_duplicate_memory(active_settings, embedding)
+        if duplicate_row is not None:
+            row = strengthen_memory(
+                active_settings,
+                memory_id=duplicate_row["id"],
+                importance=normalized["importance"],
+                confidence=normalized["confidence"],
+            )
+            stored_memories.append(memory_from_row(row))
+            continue
+
+        chroma_id = f"memory-{uuid4()}"
         add_memory_embedding(
             active_settings,
             chroma_id=chroma_id,
@@ -77,6 +94,31 @@ def extract_and_store_memories(
         stored_memories.append(memory_from_row(row))
 
     return stored_memories
+
+
+def _find_duplicate_memory(
+    settings: Settings,
+    embedding: list[float],
+):
+    """Return an active memory row when a new candidate is too similar to store."""
+
+    matches = query_similar_memories(
+        settings,
+        query_embedding=embedding,
+        limit=1,
+    )
+    if not matches:
+        return None
+
+    best_match = matches[0]
+    if float(best_match["similarity"]) < DEDUPLICATION_SIMILARITY_THRESHOLD:
+        return None
+
+    rows_by_chroma_id = get_memories_by_chroma_ids(
+        settings,
+        [str(best_match["chroma_id"])],
+    )
+    return rows_by_chroma_id.get(str(best_match["chroma_id"]))
 
 
 def retrieve_memories(

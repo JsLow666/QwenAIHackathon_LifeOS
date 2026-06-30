@@ -176,6 +176,18 @@ Verification:
 
 After storing a memory, inspect the Chroma collection using a small manual query or a temporary debug endpoint. Confirm that the memory text can be found in Chroma.
 
+## Step 11A: Add Write-Time Memory Deduplication
+
+Before saving a new extracted memory, compare it against active memories in Chroma.
+
+If the nearest active memory is highly similar, strengthen the existing memory instead of creating a duplicate.
+
+The MVP similarity threshold is 0.88.
+
+Verification:
+
+Send two very similar messages about the same user fact or project. Confirm that the second message does not create a new duplicate memory. Confirm that the existing memory has stronger metadata, such as increased access count or updated last accessed time.
+
 ## Step 12: Implement Semantic Memory Retrieval
 
 When the user sends a new message, generate an embedding for the query and retrieve similar memories from Chroma.

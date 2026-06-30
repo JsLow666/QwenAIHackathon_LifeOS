@@ -14,6 +14,8 @@ export default function Home() {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isReflecting, setIsReflecting] = useState(false);
+  const [isDecaying, setIsDecaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function refreshDashboard() {
@@ -68,27 +70,39 @@ export default function Home() {
   }
 
   async function generateReflections() {
+    setIsReflecting(true);
     setError(null);
-    const response = await fetch(`${API_BASE_URL}/reflections/generate`, {
-      method: "POST"
-    });
-    if (!response.ok) {
-      setError("Reflection generation failed.");
-      return;
+    try {
+      const response = await fetch(`${API_BASE_URL}/reflections/generate`, {
+        method: "POST"
+      });
+      if (!response.ok) {
+        throw new Error("Reflection generation failed.");
+      }
+      await refreshDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Reflection unavailable.");
+    } finally {
+      setIsReflecting(false);
     }
-    await refreshDashboard();
   }
 
   async function runDecay() {
+    setIsDecaying(true);
     setError(null);
-    const response = await fetch(`${API_BASE_URL}/memories/decay`, {
-      method: "POST"
-    });
-    if (!response.ok) {
-      setError("Memory decay failed.");
-      return;
+    try {
+      const response = await fetch(`${API_BASE_URL}/memories/decay`, {
+        method: "POST"
+      });
+      if (!response.ok) {
+        throw new Error("Memory decay failed.");
+      }
+      await refreshDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Memory decay unavailable.");
+    } finally {
+      setIsDecaying(false);
     }
-    await refreshDashboard();
   }
 
   useEffect(() => {
@@ -110,26 +124,28 @@ export default function Home() {
           </div>
           <div className="flex flex-wrap gap-2">
             <button
-              className="inline-flex h-10 items-center gap-2 rounded-md border border-line bg-white px-3 text-sm font-medium text-ink hover:bg-slate-50"
+              className="inline-flex h-10 items-center gap-2 rounded-md border border-line bg-white px-3 text-sm font-medium text-ink hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
               onClick={refreshDashboard}
               disabled={isRefreshing}
             >
               <RefreshCw size={16} aria-hidden="true" />
-              Refresh
+              {isRefreshing ? "Refreshing" : "Refresh"}
             </button>
             <button
-              className="inline-flex h-10 items-center gap-2 rounded-md bg-brand px-3 text-sm font-medium text-white hover:bg-teal-800"
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-brand px-3 text-sm font-medium text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
               onClick={generateReflections}
+              disabled={isReflecting}
             >
               <Sparkles size={16} aria-hidden="true" />
-              Reflect
+              {isReflecting ? "Reflecting" : "Reflect"}
             </button>
             <button
-              className="inline-flex h-10 items-center gap-2 rounded-md bg-accent px-3 text-sm font-medium text-white hover:bg-amber-800"
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-accent px-3 text-sm font-medium text-white hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-slate-300"
               onClick={runDecay}
+              disabled={isDecaying}
             >
               <RefreshCw size={16} aria-hidden="true" />
-              Decay
+              {isDecaying ? "Decaying" : "Decay"}
             </button>
           </div>
         </div>
